@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>PicSite</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none}
+body{font-family:system-ui,sans-serif;color:white;overflow:hidden}
+
+/* VIDEO BACKGROUND */
+.video-bg{position:fixed;inset:0;z-index:-2}
+.video-bg video{width:100%;height:100%;object-fit:cover}
+.overlay{position:fixed;inset:0;background:rgba(2,6,23,.65);z-index:-1}
+
+/* HEADER */
+header{
+  position:fixed;top:0;left:0;right:0;height:64px;
+  display:flex;align-items:center;gap:12px;padding:0 18px;
+  background:rgba(2,6,23,.55);backdrop-filter:blur(14px);z-index:10
+}
+header img{width:40px;height:40px;border-radius:50%;object-fit:cover}
+header span{font-weight:600;letter-spacing:.5px}
+
+/* MAIN */
+main{
+  height:100vh;padding-top:64px;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px
+}
+.upload{
+  padding:14px 22px;border-radius:14px;
+  background:linear-gradient(135deg,#22c55e,#16a34a);
+  color:#022c22;font-weight:600;cursor:pointer;
+  box-shadow:0 10px 30px rgba(34,197,94,.4)
+}
+.upload.disabled{
+  background:#334155;color:#94a3b8;cursor:not-allowed;box-shadow:none
+}
+.quota{font-size:.9rem;opacity:.85}
+
+/* PREVIEW */
+.preview{position:fixed;inset:0;background:black;display:none;z-index:999}
+.preview img{width:100%;height:100%;object-fit:contain}
+</style>
+</head>
+
+<body>
+
+<div class="video-bg">
+  <video src="bg.mp4" autoplay muted loop playsinline></video>
+</div>
+<div class="overlay"></div>
+
+<header>
+  <img src="login.jpg">
+  <span>PicSite</span>
+</header>
+
+<main>
+  <label class="upload" id="uploadBtn">
+    Upload Foto JPG
+    <input type="file" accept="image/jpeg" hidden id="file">
+  </label>
+  <div class="quota" id="quotaInfo"></div>
+</main>
+
+<div class="preview" id="preview">
+  <img id="img">
+</div>
+
+<script>
+/* ===== KONFIG KUOTA ===== */
+const MAX_QUOTA = 3;
+const RESET_TIME = 24*60*60*1000;
+
+/* ===== STORAGE ===== */
+let data = JSON.parse(localStorage.getItem("picsite_quota")) || {
+  used:0,start:Date.now()
+};
+const now = Date.now();
+if(now - data.start > RESET_TIME){
+  data.used = 0; data.start = now; save();
+}
+function save(){
+  localStorage.setItem("picsite_quota", JSON.stringify(data));
+}
+
+/* ===== ELEMENT ===== */
+const uploadBtn = document.getElementById("uploadBtn");
+const quotaInfo = document.getElementById("quotaInfo");
+const file = document.getElementById("file");
+const preview = document.getElementById("preview");
+const img = document.getElementById("img");
+
+/* ===== UI ===== */
+function updateUI(){
+  if(data.used >= MAX_QUOTA){
+    uploadBtn.classList.add("disabled");
+    quotaInfo.innerText = "Kuota gratis habis. Tunggu 24 jam.";
+  }else{
+    uploadBtn.classList.remove("disabled");
+    quotaInfo.innerText = `Kuota gratis tersisa: ${MAX_QUOTA - data.used}`;
+  }
+}
+updateUI();
+
+/* ===== FULLSCREEN MOBILE ===== */
+function goFullscreen(){
+  const el = document.documentElement;
+  if(el.requestFullscreen) el.requestFullscreen();
+  else if(el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+}
+window.addEventListener("touchstart", goFullscreen, { once:true });
+
+/* ===== UPLOAD ===== */
+file.onchange = () => {
+  if(data.used >= MAX_QUOTA) return;
+  const f = file.files[0];
+  if(!f) return;
+
+  data.used++; save(); updateUI();
+  const r = new FileReader();
+  r.onload = () => {
+    img.src = r.result;
+    preview.style.display = "block";
+    goFullscreen();
+  };
+  r.readAsDataURL(f);
+};
+
+/* ===== PROTEKSI ===== */
+document.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("keydown", e => {
+  if(
+    e.key==="F12" ||
+    (e.ctrlKey && e.shiftKey && ["I","J","C"].includes(e.key)) ||
+    (e.ctrlKey && e.key==="U") ||
+    (e.ctrlKey && ["+","-","="].includes(e.key))
+  ) e.preventDefault();
+});
+document.addEventListener("wheel", e=>{
+  if(e.ctrlKey) e.preventDefault();
+},{passive:false});
+</script>
+
+</body>
+</html>
